@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brain Gym</title>
+<meta name="claude:search" content="A browser brain-training arcade with four quick drills: a reaction-time test, an aim trainer with shrinking targets, a colour-word Stroop challenge and a position n-back memory game. Results land on a race-bib scoreboard with personal bests and recent runs. Styled like an athletics track in brick red with condensed sports lettering.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, energetic but tidy
+   IDEA an athletics track meet: four lanes are four events, results printed on a race bib
+   PICTURE the live drill stage itself, large and dark, with the bib scoreboard beside it
+   COLOUR track brick #b8391f ground with white lane lines, charcoal stage #17130f, bib paper #f7f1e6, go green #2bd46a
+   TYPE Barlow Condensed 800 for numbers and titles + Barlow for text
+   LAYOUT laptop: title and lane tabs across the top, stage two-thirds left, bib right; phone: title, tabs, stage, bib */
+:root{color-scheme:dark;--track:#b8391f;--track2:#9c2f17;--stage:#17130f;--cell:#2a241e;--paper:#f7f1e6;--ink:#1b1410;--go:#2bd46a;--warn:#ff9f1c;--bad:#ff4d3d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--track) repeating-linear-gradient(180deg,transparent 0 126px,rgba(255,255,255,.16) 126px 128px);color:#fff;font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);max-width:1340px;margin:0 auto}
+header.band{padding-bottom:16px}
+h1{font:800 clamp(40px,6vw,64px)/1.02 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+header p{margin:6px 0 0;max-width:60ch;color:rgba(255,255,255,.88);font-size:17px}
+.lanes{display:flex;gap:10px;overflow-x:auto;padding:18px 0 2px;scrollbar-width:none}
+.lane{flex:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 6px;border-radius:999px;border:2px solid rgba(255,255,255,.85);background:transparent;color:#fff;font:600 19px "Barlow Condensed",sans-serif;cursor:pointer}
+.lane b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--track);font-weight:800;font-size:20px}
+.lane:hover{background:rgba(255,255,255,.12)}
+.lane[aria-selected=true]{background:#fff;color:var(--ink)}
+.lane[aria-selected=true] b{background:var(--track);color:#fff}
+button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+.meet{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;padding-top:8px}
+.stage{position:relative;min-height:clamp(400px,62vh,580px);background:var(--stage);border:2px solid rgba(255,255,255,.9);border-radius:16px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;box-shadow:0 10px 0 var(--track2)}
+.stage.ok{animation:okf .35s ease-out}
+.stage.no{animation:nof .35s ease-out}
+@keyframes okf{from{box-shadow:inset 0 0 0 8px var(--go),0 10px 0 var(--track2)}}
+@keyframes nof{from{box-shadow:inset 0 0 0 8px var(--bad),0 10px 0 var(--track2)}}
+.big{font:800 clamp(52px,10vw,108px)/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em}
+.intro{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:28px;gap:14px}
+.intro h2{font:800 clamp(38px,6vw,62px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
+.intro p{margin:0;max-width:46ch;color:rgba(255,255,255,.82)}
+.go-btn{min-height:54px;padding:0 34px;border:0;border-radius:999px;background:var(--go);color:var(--ink);font:800 24px "Barlow Condensed",sans-serif;cursor:pointer;margin-top:6px}
+.go-btn:hover{filter:brightness(1.08)}
+.lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.lv button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:var(--cell);color:#fff;font:600 18px "Barlow Condensed",sans-serif;cursor:pointer}
+.lv button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.rx{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px;cursor:pointer;transition:background-color .06s}
+.rx span{color:rgba(255,255,255,.85);max-width:40ch;min-height:1.55em}
+.rx[data-s=wait]{background:#5c160a}
+.rx[data-s=go]{background:var(--go);color:var(--ink)}
+.rx[data-s=go] span{color:var(--ink)}
+.rx[data-s=early]{background:var(--warn);color:var(--ink)}
+.rx[data-s=early] span{color:var(--ink)}
+.chips{display:flex;gap:8px;margin-top:14px}
+.chips i{display:grid;place-items:center;width:64px;height:40px;border-radius:8px;background:rgba(255,255,255,.1);font:600 18px "Barlow Condensed",sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
+.rx[data-s=go] .chips i,.rx[data-s=early] .chips i{background:rgba(0,0,0,.14)}
+.hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px 18px;font:600 20px "Barlow Condensed",sans-serif;color:rgba(255,255,255,.85);font-variant-numeric:tabular-nums;pointer-events:none}
+.tbar{position:absolute;top:46px;left:18px;right:18px;height:5px;border-radius:3px;background:rgba(255,255,255,.14)}
+.tbar i{display:block;height:100%;width:100%;border-radius:3px;background:var(--go)}
+.field{position:absolute;inset:50px 12px 12px;cursor:crosshair}
+.field.flash{animation:nof .3s}
+.tg{position:absolute;border:0;padding:0;border-radius:50%;cursor:crosshair;background:radial-gradient(circle,#fff 0 14%,var(--bad) 15% 34%,#fff 35% 54%,var(--bad) 55% 74%,#fff 75%);box-shadow:0 4px 0 rgba(0,0,0,.45)}
+.sp{position:absolute;inset:58px 18px 18px;display:grid;grid-template-rows:1fr auto;gap:16px}
+.word{align-self:center;justify-self:center;font:800 clamp(64px,13vw,132px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.ans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ans button,.match{min-height:60px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:var(--cell);color:#fff;font:600 22px "Barlow Condensed",sans-serif;cursor:pointer}
+.ans button:hover,.match:hover{background:#3a322a}
+.ans small,.match small{display:block;font:400 13px Barlow,sans-serif;color:rgba(255,255,255,.6);line-height:1.2}
+.nb{position:absolute;inset:50px 18px 18px;display:grid;place-content:center;justify-items:center;gap:20px}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(300px,62vw,42vh);aspect-ratio:1}
+.cells i{border-radius:10px;background:var(--cell);transition:background-color .08s}
+.cells i.on{background:var(--go);box-shadow:0 0 0 4px rgba(43,212,106,.3)}
+.match{width:min(300px,70vw);min-height:64px;font-size:26px}
+.bib{position:relative;background:var(--paper);color:var(--ink);border-radius:12px;padding:26px 24px 20px;display:flex;flex-direction:column;box-shadow:0 10px 0 var(--track2)}
+.bib::before,.bib::after{content:"";position:absolute;top:12px;width:10px;height:10px;border-radius:50%;background:#bdb3a5;box-shadow:inset 0 2px 2px rgba(0,0,0,.35)}
+.bib::before{left:12px}.bib::after{right:12px}
+.bibtop{display:flex;justify-content:space-between;gap:8px;font:600 18px "Barlow Condensed",sans-serif;border-bottom:3px solid var(--ink);padding-bottom:6px}
+.bibtop span:last-child{color:var(--track)}
+.pb{font:800 clamp(64px,8vw,92px)/1 "Barlow Condensed",sans-serif;letter-spacing:-.02em;margin-top:10px;font-variant-numeric:tabular-nums}
+.unit{font-weight:600;color:#5e5248}
+.last{display:flex;justify-content:space-between;gap:10px;margin:14px 0 0;padding:10px 0;border-block:1px solid #d8cdbd}
+.last span:last-child{font-weight:600;white-space:nowrap}
+.ref{margin:12px 0;font-size:15px;color:#4a3f37}
+.bib h3{font:800 20px "Barlow Condensed",sans-serif;margin:6px 0 4px}
+.bib ol{list-style:none;margin:0;padding:0;flex:1}
+.bib li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed #d8cdbd;font-size:15px}
+.bib li time{color:#6b5f55;white-space:nowrap}
+.bib li.empty{color:#6b5f55;border:0}
+.bib em{font-style:normal;font-weight:600;font-size:12px;background:var(--track);color:#fff;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.reset{margin-top:14px;min-height:44px;border-radius:10px;border:1px solid #c9bcaa;background:transparent;color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+.reset.arm{background:var(--bad);border-color:var(--bad);color:#fff}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.how article{background:var(--track2);border-radius:12px;padding:18px 18px 16px}
+.how h3{font:800 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
+.how p{margin:0;font-size:15px;color:rgba(255,255,255,.9)}
+.note{grid-column:1/-1;margin:4px 0 0;color:rgba(255,255,255,.9);max-width:75ch}
+@media(max-width:900px){.meet{grid-template-columns:minmax(0,1fr)}.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.how{grid-template-columns:minmax(0,1fr)}.ans{grid-template-columns:repeat(2,minmax(0,1fr))}.chips i{width:52px}.stage{min-height:440px}}
+@media(prefers-reduced-motion:reduce){.stage.ok,.stage.no,.field.flash{animation:none}.rx,.cells i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Brain Gym</h1>
+  <p>Four quick drills for reaction speed, aim, focus and working memory. Your personal bests stay in this browser.</p>
+  <nav class="lanes" role="tablist" aria-label="Events">
+    <button class="lane" role="tab" data-g="react" id="t-react"><b>1</b>Reaction</button>
+    <button class="lane" role="tab" data-g="aim" id="t-aim"><b>2</b>Aim</button>
+    <button class="lane" role="tab" data-g="stroop" id="t-stroop"><b>3</b>Color clash</button>
+    <button class="lane" role="tab" data-g="nback" id="t-nback"><b>4</b>N-back</button>
+  </nav>
+</header>
+<main class="band meet" style="padding-top:8px">
+  <section class="stage" id="stage" role="tabpanel" aria-live="polite"></section>
+  <aside class="bib" id="bib" aria-live="polite">
+    <div class="bibtop"><span id="bEv">Reaction</span><span>Personal best</span></div>
+    <b class="pb" id="bPb">—</b>
+    <span class="unit" id="bU">No best yet</span>
+    <div class="last"><span>Last run</span><span id="bLast">No runs yet</span></div>
+    <p class="ref" id="bRef"></p>
+    <h3>Recent runs</h3>
+    <ol id="bLog"></ol>
+    <button class="reset" id="reset">Clear this event's results</button>
+  </aside>
+</main>
+<section class="band how" aria-label="What each drill trains">
+  <article><h3>Reaction</h3><p>Simple visual reaction time. Expect a few milliseconds of gain per week from practice; sleep and a warm-up help more than you'd think.</p></article>
+  <article><h3>Aim</h3><p>Eye–hand coordination and the speed versus accuracy trade-off, the core skill fast action games lean on.</p></article>
+  <article><h3>Color clash</h3><p>Inhibition: holding back the obvious answer to give the right one. It's the classic Stroop test from 1935.</p></article>
+  <article><h3>N-back</h3><p>Working memory: holding and updating a sequence in your head. You'll reliably get better at it; wider effects on IQ are still debated.</p></article>
+  <p class="note">Short daily sessions work better than long ones. One round of each drill takes about five minutes. Keys: Space taps in Reaction, 1–4 answer in Color clash, Space or M is Match in N-back.</p>
+</section>
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage');
+const KEY='brain-gym-v1';
+const EV={
+  react:{name:'Reaction',unit:'ms, average of 5',lower:true,ref:'Typical adult: about 250 ms. Under 200 ms is very quick.'},
+  aim:{name:'Aim',unit:'ms per target',lower:true,ref:'Goal: get under 500 ms per target while keeping accuracy above 90%.'},
+  stroop:{name:'Color clash',unit:'points in 30 s',lower:false,ref:'Right answers minus wrong ones. The results also show your Stroop delay: how much slower you are when word and ink clash.'},
+  nback:{name:'N-back',unit:'',lower:false,ref:'Score 80% or more to clear a level and move up. Most people find 2-back hard at first.'}
+};
+const COL=[{n:'Red',c:'#ff4d3d'},{n:'Blue',c:'#5b8cff'},{n:'Green',c:'#2bd46a'},{n:'Yellow',c:'#ffd21f'}];
+let S={tab:'react',best:{},log:[],lvl:2};
+let T=[],raf=0,rx=null,am=null,sp=null,nb=null;
+const later=(f,ms)=>T.push(setTimeout(f,ms));
+const stop=()=>{T.forEach(clearTimeout);T=[];cancelAnimationFrame(raf)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+const now=e=>(e&&e.timeStamp)||performance.now();
+
+function load(d){
+  if(d&&Array.isArray(d.log)){S={...S,...d};return}
+  try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.log))S={...S,...v}}catch(e){}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function when(t){
+  const d=new Date(t),td=new Date();
+  return d.toDateString()===td.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'});
+}
+function flash(ok){stage.classList.remove('ok','no');void stage.offsetWidth;stage.classList.add(ok?'ok':'no')}
+function intro(title,text,btn,extra){
+  return `<div class="intro"><h2>${title}</h2><p>${text}</p>${extra||''}<button class="go-btn" id="start">${btn}</button></div>`;
+}
+
+function record(g,v,label){
+  const e=EV[g],b=S.best[g];
+  const valid=!(g==='nback'&&v===0);
+  const pb=valid&&(b==null||(e.lower?v<b:v>b));
+  if(pb)S.best[g]=v;
+  S.log.push({g,label,t:Date.now(),pb});
+  S.log=S.log.slice(-80);
+  save();renderBib();
+}
+
+function renderBib(){
+  const g=S.tab,e=EV[g],b=S.best[g],runs=S.log.filter(r=>r.g===g);
+  $('#bEv').textContent=e.name;
+  $('#bPb').textContent=b==null?'—':g==='nback'?b+'-back':b;
+  $('#bU').textContent=b==null?'No best yet':g==='nback'?'highest level cleared':e.unit;
+  $('#bLast').textContent=runs.length?runs[runs.length-1].label:'No runs yet';
+  $('#bRef').textContent=e.ref;
+  $('#bLog').innerHTML=runs.length?runs.slice(-6).reverse().map(r=>`<li><span>${esc(r.label)}${r.pb?'<em>PB</em>':''}</span><time>${esc(when(r.t))}</time></li>`).join(''):'<li class="empty">Your runs will be listed here.</li>';
+  const rs=$('#reset');rs.classList.remove('arm');rs.textContent=`Clear ${e.name} results`;
+}
+
+/* 1. Reaction */
+function mReact(){
+  rx={s:'idle',times:[],t0:0};
+  stage.innerHTML=`<div class="rx" id="rx" data-s="idle"><b class="big" id="rxB">Tap to start</b><span id="rxS">Wait for green, then tap as fast as you can. Five tries.</span><div class="chips" id="rxC"></div></div>`;
+  rxChips();
+  $('#rx').addEventListener('pointerdown',rxTap);
+}
+function rxSet(s,b,sub){rx.s=s;$('#rx').dataset.s=s;$('#rxB').textContent=b;$('#rxS').textContent=sub}
+function rxChips(){$('#rxC').innerHTML=[0,1,2,3,4].map(i=>`<i>${rx.times[i]!=null?rx.times[i]:''}</i>`).join('')}
+function rxTap(e){
+  if(!rx||(e&&e.button>0))return;
+  const s=rx.s;
+  if(s==='wait'){stop();rxSet('early','Too soon','You tapped before green. Tap to try again.');flash(false);return}
+  if(s==='go'){
+    const t=Math.round(now(e)-rx.t0);rx.times.push(t);rxChips();
+    if(rx.times.length<5)rxSet('result',t+' ms',`Try ${rx.times.length} of 5. Tap for the next one.`);
+    else{const a=avg(rx.times);rxSet('done',a+' ms',`Average of five. Fastest try ${Math.min(...rx.times)} ms. Tap to go again.`);record('react',a,a+' ms avg')}
+    return;
+  }
+  if(s==='done'){rx.times=[];rxChips()}
+  rxSet('wait','Wait…','Tap when the screen turns green.');
+  later(()=>{rx.t0=performance.now();rxSet('go','Tap!','');requestAnimationFrame(()=>{rx.t0=performance.now()})},1200+Math.random()*2800);
+}
+
+/* 2. Aim */
+function mAim(){stage.innerHTML=intro('Aim','Hit 20 targets as fast as you can. They shrink as you go, and every miss lowers your accuracy.','Start');$('#start').onclick=aimStart}
+function aimStart(){
+  am={i:0,miss:0,times:[],last:0};
+  stage.innerHTML=`<div class="hud"><span id="amN">0 / 20</span><span id="amM">0 misses</span></div><div class="field" id="fld"><button class="tg" id="tg" aria-label="Target"></button></div>`;
+  const f=$('#fld'),tg=$('#tg');
+  f.addEventListener('pointerdown',e=>{if(e.target===tg||!am)return;am.miss++;$('#amM').textContent=am.miss+(am.miss===1?' miss':' misses');f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')});
+  tg.addEventListener('pointerdown',e=>{
+    e.stopPropagation();if(!am)return;
+    const t=now(e);am.times.push(t-am.last);am.i++;$('#amN').textContent=am.i+' / 20';
+    if(am.i>=20)aimDone();else aimPlace(t);
+  });
+  aimPlace(performance.now());
+}
+function aimPlace(t){
+  const f=$('#fld'),tg=$('#tg'),W=f.clientWidth,H=f.clientHeight,sz=Math.round(72-am.i*1.7);
+  tg.style.width=tg.style.height=sz+'px';
+  tg.style.left=Math.random()*Math.max(0,W-sz)+'px';
+  tg.style.top=Math.random()*Math.max(0,H-sz)+'px';
+  am.last=t;
+}
+function aimDone(){
+  const a=avg(am.times),acc=Math.round(2000/(20+am.miss)),fast=Math.round(Math.min(...am.times)),miss=am.miss;
+  am=null;
+  record('aim',a,`${a} ms · ${acc}% hit`);
+  stage.innerHTML=intro(a+' ms per target',`Accuracy ${acc}% (${miss} ${miss===1?'miss':'misses'}). Fastest hit ${fast} ms.`,'Go again');
+  $('#start').onclick=aimStart;
+}
+
+/* 3. Color clash */
+function mStroop(){stage.innerHTML=intro('Color clash','Pick the colour of the ink, not the word. You have 30 seconds. Keys 1 to 4 work too.','Start');$('#start').onclick=spStart}
+function spStart(){
+  sp={ok:0,bad:0,end:performance.now()+30000,same:[],clash:[],cur:null};
+  stage.innerHTML=`<div class="hud"><span id="spS">0 right</span><span id="spT">30 s</span></div><div class="tbar"><i id="spBar"></i></div><div class="sp"><b class="word" id="spW"></b><div class="ans">${COL.map((c,i)=>`<button data-i="${i}">${c.n}<small>key ${i+1}</small></button>`).join('')}</div></div>`;
+  stage.querySelectorAll('.ans button').forEach(b=>b.addEventListener('click',e=>spAns(+b.dataset.i,e)));
+  spNext();spTick();
+}
+function spNext(){
+  const w=Math.floor(Math.random()*4);let k=w;
+  if(Math.random()<.7)while(k===w)k=Math.floor(Math.random()*4);
+  sp.cur={w,k,t:performance.now()};
+  const el=$('#spW');el.textContent=COL[w].n;el.style.color=COL[k].c;
+}
+function spAns(i,e){
+  if(!sp||!sp.cur)return;
+  const c=sp.cur,rt=now(e)-c.t,ok=i===c.k;
+  if(ok){sp.ok++;(c.w===c.k?sp.same:sp.clash).push(rt)}else sp.bad++;
+  $('#spS').textContent=sp.ok+' right'+(sp.bad?`, ${sp.bad} wrong`:'');
+  flash(ok);spNext();
+}
+function spTick(){
+  const left=sp.end-performance.now();
+  if(left<=0)return spDone();
+  $('#spT').textContent=Math.ceil(left/1000)+' s';
+  $('#spBar').style.width=(left/300)+'%';
+  raf=requestAnimationFrame(spTick);
+}
+function spDone(){
+  const s=avg(sp.same),c=avg(sp.clash),score=sp.ok-sp.bad,ok=sp.ok,bad=sp.bad;
+  sp=null;
+  record('stroop',score,`${score} pts`+(s!=null&&c!=null?` · ${c-s} ms delay`:''));
+  const gap=s!=null&&c!=null?`Matching words took you ${s} ms on average and clashing words ${c} ms: a Stroop delay of ${c-s} ms.`:'Answer a few of each kind to see your Stroop delay.';
+  stage.innerHTML=intro(score+' points',`${ok} right, ${bad} wrong. ${gap}`,'Go again');
+  $('#start').onclick=spStart;
+}
+
+/* 4. N-back */
+function lvlPicker(){return `<div class="lv" role="group" aria-label="Level">${[1,2,3,4].map(n=>`<button data-n="${n}" aria-pressed="${n===S.lvl}">${n}-back</button>`).join('')}</div>`}
+function wireNb(){
+  stage.querySelectorAll('.lv button').forEach(b=>b.onclick=()=>{S.lvl=+b.dataset.n;save();stage.querySelectorAll('.lv button').forEach(x=>x.setAttribute('aria-pressed',x===b));const n=$('#nbLvl');if(n)n.textContent=S.lvl});
+  $('#start').onclick=nbStart;
+}
+function mNback(){
+  stage.innerHTML=intro('N-back','A square lights up every 2.5 seconds. Press Match (or Space) when it is in the same spot as it was <span id="nbLvl">'+S.lvl+'</span> steps back.','Start',lvlPicker());
+  wireNb();
+}
+function nbStart(){
+  const n=S.lvl,len=20+n,seq=[];
+  for(let i=0;i<len;i++){
+    if(i>=n&&Math.random()<.3)seq.push(seq[i-n]);
+    else{let c;do c=Math.floor(Math.random()*9);while(i>=n&&c===seq[i-n]);seq.push(c)}
+  }
+  nb={n,seq,i:-1,hit:0,miss:0,fa:0,pressed:false};
+  stage.innerHTML=`<div class="hud"><span>${n}-back</span><span id="nbI">0 / ${len}</span></div><div class="nb"><div class="cells" id="cells">${'<i></i>'.repeat(9)}</div><button class="match" id="match">Match<small>Space or M</small></button></div>`;
+  $('#match').addEventListener('click',nbPress);
+  later(nbStep,800);
+}
+const isTarget=i=>i>=nb.n&&nb.seq[i]===nb.seq[i-nb.n];
+function nbStep(){
+  if(nb.i>=0&&isTarget(nb.i)&&!nb.pressed){nb.miss++;flash(false)}
+  nb.i++;nb.pressed=false;
+  if(nb.i>=nb.seq.length)return nbDone();
+  const cells=$('#cells').children,k=nb.seq[nb.i];
+  cells[k].className='on';
+  $('#nbI').textContent=(nb.i+1)+' / '+nb.seq.length;
+  later(()=>{cells[k].className=''},700);
+  later(nbStep,2500);
+}
+function nbPress(){
+  if(!nb||nb.i<0||nb.pressed||nb.i>=nb.seq.length)return;
+  nb.pressed=true;
+  const ok=isTarget(nb.i);
+  if(ok)nb.hit++;else nb.fa++;
+  flash(ok);
+}
+function nbDone(){
+  const {n,hit,miss,fa}=nb,tot=hit+miss+fa,pct=tot?Math.round(100*hit/tot):100,cleared=pct>=80;
+  nb=null;
+  record('nback',cleared?n:0,`${n}-back · ${pct}%`);
+  let next;
+  if(cleared&&n<4){S.lvl=n+1;next=`Cleared! Next round is set to ${S.lvl}-back.`}
+  else if(cleared)next='You cleared the top level.';
+  else if(pct<50&&n>1){S.lvl=n-1;next=`Next round drops to ${S.lvl}-back.`}
+  else next='Score 80% to move up a level.';
+  save();
+  stage.innerHTML=intro(`${pct}% at ${n}-back`,`${hit} matches caught, ${miss} missed, ${fa} false ${fa===1?'alarm':'alarms'}. ${next}`,'Go again',lvlPicker());
+  wireNb();
+}
+
+const MOUNT={react:mReact,aim:mAim,stroop:mStroop,nback:mNback};
+function mount(){
+  stop();rx=am=sp=nb=null;
+  if(!MOUNT[S.tab])S.tab='react';
+  document.querySelectorAll('.lane').forEach(b=>b.setAttribute('aria-selected',b.dataset.g===S.tab));
+  stage.setAttribute('aria-labelledby','t-'+S.tab);
+  MOUNT[S.tab]();renderBib();
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  const space=e.code==='Space';
+  if(S.tab==='react'&&rx&&space){e.preventDefault();rxTap(e)}
+  else if(S.tab==='stroop'&&sp&&sp.cur&&/^[1-4]$/.test(e.key)){e.preventDefault();spAns(+e.key-1,e)}
+  else if(S.tab==='nback'&&nb&&(space||e.key==='m'||e.key==='M')){e.preventDefault();nbPress()}
+});
+
+let armT=0;
+$('#reset').addEventListener('click',()=>{
+  const b=$('#reset');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to clear';clearTimeout(armT);armT=setTimeout(renderBib,3000);return}
+  clearTimeout(armT);
+  S.log=S.log.filter(r=>r.g!==S.tab);delete S.best[S.tab];save();renderBib();
+});
+
+function start(d){
+  load(d);
+  document.querySelectorAll('.lane').forEach(b=>b.addEventListener('click',()=>{S.tab=b.dataset.g;save();mount()}));
+  mount();
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
